@@ -730,6 +730,7 @@ function card(ix){const r=S.seg[ix];const dias=diasETA(r.eta);const al=alerta(r)
    ${r.notas?`<div class="exsec"><span class="exl">Notas</span>${r.notas}</div>`:''}
    ${(r.pagos&&r.pagos.length)?`<div class="exsec"><span class="exl">Pagos (saldo USD ${money(pagosInfo(r).saldo)})</span>${pg}</div>`:''}
    ${al?`<div class="alertb">⚠ ${al}</div>`:''}
+   <div class="exsec"><span class="exl">✉ Comunicaciones (borradores)</span><div class="tools" style="margin-top:4px"><button class="mini sec" onclick="event.stopPropagation();commDraft(${ix},'petdur_pi')">Petdur · pedido</button><button class="mini sec" onclick="event.stopPropagation();commDraft(${ix},'petdur_costo')">Petdur · costo</button><button class="mini sec" onclick="event.stopPropagation();commDraft(${ix},'trice_pl')">Trice · PL/pick up</button><button class="mini sec" onclick="event.stopPropagation();commDraft(${ix},'vemart_terminal')">Vemart · disponible</button></div></div>
    <div class="tools" style="margin-top:8px"><button class="mini" onclick="costearEmbarque(${ix})">💲 Costear</button><button class="mini sec" onclick="traerCostoReal(${ix})">💵 Costo real</button><button class="mini" onclick="openEdit(${ix})">✎ Editar</button><button class="mini sec" onclick="printEmbarque(${ix})">🖨 PDF</button><button class="mini sec" onclick="toggleExpand(${ix})">Cerrar</button></div>
   </div>`;
  }
@@ -833,6 +834,43 @@ async function migrarASharePoint(){
  alert('Migración a SharePoint:\n'+okF+' carpetas · '+okDocs+' archivos subidos · '+skip+' ya existían.'+(errs.length?'\n\nProblemas ('+errs.length+'):\n'+errs.slice(0,15).join('\n'):''));
 }
 function closeM(){const m=document.getElementById('editModal');if(m)m.remove();}
+// ---------- Comunicaciones: borradores de mail por etapa (Outlook via Graph) ----------
+function _escH(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function _blobB64(blob){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(blob);});}
+const COMM_STAGES={
+ petdur_pi:{label:'Petdur · pedido',to:['operaciones@petdurcorp.com','info@petdurcorp.com'],cc:['mmagenta@luminatec.com'],att:'detalle',
+  subj:r=>r.id+' — Detalle de pedido para proforma',
+  body:r=>'<p>Equipo Petdur,</p><p>Adjuntamos el detalle del embarque <b>'+_escH(r.id)+'</b> ('+_escH(r.prod||'')+') para que lo carguen y emitan la proforma (incluye el 3%).</p><p>Quedamos atentos. Saludos,<br>Nacho</p>'},
+ petdur_costo:{label:'Petdur · costo',to:['operaciones@petdurcorp.com','info@petdurcorp.com'],cc:['mmagenta@luminatec.com'],att:null,
+  subj:r=>r.id+' — Costo de embarque confirmado',
+  body:r=>'<p>Equipo Petdur,</p><p>Confirmamos el costo del embarque <b>'+_escH(r.id)+'</b>'+(r.costEst?': USD '+money(num(r.costEst)):'')+'. Procedemos según lo acordado.</p><p>Saludos,<br>Nacho</p>'},
+ trice_pl:{label:'Trice · PL / pick up',to:['vgodoy@trice.group','fbracamonte@trice.group'],cc:['mmagenta@luminatec.com'],att:'packing',
+  subj:r=>r.id+' — Packing list para coordinar pick up',
+  body:r=>'<p>Hola Valentina, Facundo,</p><p>Recibimos el packing list del embarque <b>'+_escH(r.id)+'</b> ('+_escH(r.prod||'')+'); lo adjuntamos para que coordinen el pick up en origen.</p><p>Cualquier dato que necesiten, avisen. Saludos,<br>Nacho</p>'},
+ vemart_terminal:{label:'Vemart · disponible',to:['coordinacion.logistica@vemart.com.ar','j.riffel@vemart.com.ar','distribucion.logistica@vemart.com.ar'],cc:['mmagenta@luminatec.com','mburastero@luminatec.com'],att:null,
+  subj:r=>r.id+' — Mercadería disponible para retiro / próximo ingreso',
+  body:r=>'<p>Equipo Vemart,</p><p>El despachante confirmó que la mercadería del embarque <b>'+_escH(r.id)+'</b> ('+_escH(r.prod||'')+') está disponible para retiro de terminal. Coordinamos la recepción en depósito.</p><p>Saludos,<br>Nacho</p>'}
+};
+async function commDraft(ix,stage){
+ const r=S.seg[ix];const cfg=COMM_STAGES[stage];if(!r||!cfg)return;
+ if(!account){alert('Iniciá sesión M365 primero.');return;}
+ if(!r.id){alert('Guardá el ID del embarque primero.');return;}
+ try{
+  const msg={subject:cfg.subj(r),importance:'normal',body:{contentType:'HTML',content:cfg.body(r)},toRecipients:cfg.to.map(a=>({emailAddress:{address:a}})),ccRecipients:(cfg.cc||[]).map(a=>({emailAddress:{address:a}}))};
+  const resp=await graph('/me/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)});
+  const dj=await resp.json();const mid=dj.id;let attNote='';
+  if(cfg.att){try{const D=await embDocs(r.id);let file=null;
+    if(cfg.att==='packing')file=(D.items||[]).find(f=>guessDocKey(f.name)==='packing');
+    else if(cfg.att==='detalle')file=(D.items||[]).find(f=>/detalle.*petdur/i.test(f.name));
+    if(file&&file.get){const blob=await file.get();const b64=await _blobB64(blob);
+     await graph('/me/messages/'+mid+'/attachments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({'@odata.type':'#microsoft.graph.fileAttachment',name:file.name,contentBytes:b64})});
+     attNote='\nAdjunté: '+file.name;}
+    else attNote='\n(No encontré el archivo para adjuntar — sumalo a mano.)';
+   }catch(e){attNote='\n(No pude adjuntar automáticamente: '+(e.message||e)+' — sumalo a mano.)';}}
+  if(dj.webLink)window.open(dj.webLink,'_blank');
+  alert('Borrador creado en Outlook:\n'+cfg.subj(r)+attNote+'\n\nRevisalo y envialo vos.');
+ }catch(e){console.error('commDraft',e);alert('No pude crear el borrador ('+(e.message||e)+').\nSi es la primera vez, puede que tengas que cerrar sesión y volver a entrar para aceptar el permiso de correo.');}
+}
 function saveEdit(ix){const _prevEstado=(S.seg[ix]||{}).estado;['id','pais','prov','prod','origen','modo','inco','estado','fOrden','etd','eta','fOfic','fLib','despa','conts','opDesp','costEst','costReal','docs','notas'].forEach(k=>{const el=document.getElementById('ed_'+k);if(el)S.seg[ix][k]=el.value;});if(S.seg[ix].id){S.seg[ix].id=normId(S.seg[ix].id);if(!idOK(S.seg[ix].id))setTimeout(()=>alert('Aviso: el ID "'+S.seg[ix].id+'" no tiene el formato estándar (LUMI_### / LUMI_###A). Se guardó igual, pero revisalo para poder cruzarlo con la carpeta y Odoo.'),60);}save();if(fsGranted&&S.seg[ix].id)ensureFolder(S.seg[ix].id,true);closeM();renderSeg();if(S.seg[ix].estado==="Entregado"&&_prevEstado!=="Entregado"&&S.seg[ix].id){const _yr=(S.seg[ix].fLib||S.seg[ix].fOfic||S.seg[ix].eta||'').slice(0,4)||(''+new Date().getFullYear());archiveEmbFolder(S.seg[ix].id,_yr);}}
 async function archiveEmbFolder(id,year){try{
  if(!(await spReady()))return;
@@ -1239,7 +1277,7 @@ function seedPagos(){if(S.seededPagos)return;const map={};S.seg.forEach(r=>{if(m
 
 // ---------- Login M365 (MSAL) + sincronización SharePoint (Graph) ----------
 const MSAL_CFG={auth:{clientId:"73344446-c533-49e2-8bf1-6f23a9696d47",authority:"https://login.microsoftonline.com/27cfe214-f2f8-46f7-a731-282bcb32b2b3",redirectUri:"https://luminatec.github.io/herramienta-comex/"},cache:{cacheLocation:"localStorage"}};
-const GRAPH_SCOPES=["User.Read","Sites.ReadWrite.All","Mail.Read","Mail.Send"];
+const GRAPH_SCOPES=["User.Read","Sites.ReadWrite.All","Mail.Read","Mail.Send","Mail.ReadWrite"];
 const SP_HOST="luminatec.sharepoint.com",SP_SITE="/sites/Luminatec-Operacines",DATA_FILE="comex_data.json",REAL_FILE="comex_odoo_real.json";
 let msalApp=null,account=null,cloudReady=false,siteId=null,pushTimer=null;
 function setSync(s,msg){const el=document.getElementById("syncbar");if(!el)return;const map={offline:["#8a9a97","Sin conectar"],connecting:["#c0662e","Conectando…"],loading:["#2f6f8f","Cargando datos…"],synced:["#3a8f57","Sincronizado ☁"],saving:["#c0662e","Guardando…"],error:["#9c0006","Error de sincronización"]};const p=map[s]||["#8a9a97",s];const who=account?("👤 "+(account.name||account.username)+" · "):"";const links=account?' · <a href="#" onclick="cloudReload();return false">Recargar</a> · <a href="#" onclick="logout();return false">Salir</a>':' <button class="mini" onclick="login()">Iniciar sesión M365</button>';el.innerHTML=who+'<b style="color:'+p[0]+'">'+(msg||p[1])+'</b>'+links;}
