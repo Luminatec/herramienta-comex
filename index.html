@@ -173,7 +173,7 @@ const defaults={
  seg:[],
  seeded:false,
  seededPagos:false,
- ivaMaster:{},derMaster:{},ncmMaster:{},descMaster:{}
+ ivaMaster:{},derMaster:{},ncmMaster:{},descMaster:{},cfg:{peruOnly:[],viewers:[],comms:{}}
 };
 let S=load();
 function load(){try{const d=JSON.parse(localStorage.getItem(LS));return d?deepMerge(structuredClone(defaults),d):structuredClone(defaults);}catch(e){return structuredClone(defaults);}}
@@ -208,10 +208,9 @@ const tabs=[["inst","Instrucciones"],["param","Parámetros"],["pe","Costeo Perú
 const nav=document.getElementById("nav");
 tabs.forEach(([id,label])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>show(id);b.id="nav-"+id;nav.appendChild(b);});
 function show(id){tabs.forEach(([t])=>{document.getElementById("tab-"+t).classList.toggle("active",t===id);document.getElementById("nav-"+t).classList.toggle("active",t===id);});}
-const PERU_ONLY=["gmalqui@luminatec.com","lfigueroa@luminatec.com","apinas@luminatec.com"];
-const VIEWERS=["apinas@luminatec.com"];
-function isViewer(){try{return !!account&&VIEWERS.includes(((account.username||"")+"").toLowerCase());}catch(e){return false;}}
-function peruMode(){try{return !!account&&PERU_ONLY.includes(((account.username||"")+"").toLowerCase());}catch(e){return false;}}
+/* PERU_ONLY y VIEWERS ahora salen de S.cfg (comex_data.json, privado), no del HTML publico */
+function isViewer(){try{return !!account&&(((S.cfg||{}).viewers)||[]).includes(((account.username||"")+"").toLowerCase());}catch(e){return false;}}
+function peruMode(){try{return !!account&&(((S.cfg||{}).peruOnly)||[]).includes(((account.username||"")+"").toLowerCase());}catch(e){return false;}}
 function applyScope(){const pm=peruMode();const hidden={inst:pm,param:pm,ar:pm,maestro:pm};tabs.forEach(([id])=>{const b=document.getElementById("nav-"+id);if(b)b.style.display=hidden[id]?"none":"";});if(pm){const active=tabs.find(([t])=>{const b=document.getElementById("nav-"+t);return b&&b.classList.contains("active");});if(!active||hidden[active[0]])show("seg");}}
 
 // ---------- Instrucciones ----------
@@ -838,16 +837,16 @@ function closeM(){const m=document.getElementById('editModal');if(m)m.remove();}
 function _escH(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function _blobB64(blob){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(blob);});}
 const COMM_STAGES={
- petdur_pi:{label:'Petdur · pedido',to:['operaciones@petdurcorp.com','info@petdurcorp.com'],cc:['mmagenta@luminatec.com'],att:'detalle',
+ petdur_pi:{label:'Petdur · pedido',att:'detalle',
   subj:r=>r.id+' — Detalle de pedido para proforma',
   body:r=>'<p>Equipo Petdur,</p><p>Adjuntamos el detalle del embarque <b>'+_escH(r.id)+'</b> ('+_escH(r.prod||'')+') para que lo carguen y emitan la proforma (incluye el 3%).</p><p>Quedamos atentos. Saludos,<br>Nacho</p>'},
- petdur_costo:{label:'Petdur · costo',to:['operaciones@petdurcorp.com','info@petdurcorp.com'],cc:['mmagenta@luminatec.com'],att:null,
+ petdur_costo:{label:'Petdur · costo',att:null,
   subj:r=>r.id+' — Costo de embarque confirmado',
   body:r=>'<p>Equipo Petdur,</p><p>Confirmamos el costo del embarque <b>'+_escH(r.id)+'</b>'+(r.costEst?': USD '+money(num(r.costEst)):'')+'. Procedemos según lo acordado.</p><p>Saludos,<br>Nacho</p>'},
- trice_pl:{label:'Trice · PL / pick up',to:['vgodoy@trice.group','fbracamonte@trice.group'],cc:['mmagenta@luminatec.com'],att:'packing',
+ trice_pl:{label:'Trice · PL / pick up',att:'packing',
   subj:r=>r.id+' — Packing list para coordinar pick up',
   body:r=>'<p>Hola Valentina, Facundo,</p><p>Recibimos el packing list del embarque <b>'+_escH(r.id)+'</b> ('+_escH(r.prod||'')+'); lo adjuntamos para que coordinen el pick up en origen.</p><p>Cualquier dato que necesiten, avisen. Saludos,<br>Nacho</p>'},
- vemart_terminal:{label:'Vemart · disponible',to:['coordinacion.logistica@vemart.com.ar','j.riffel@vemart.com.ar','distribucion.logistica@vemart.com.ar'],cc:['mmagenta@luminatec.com','mburastero@luminatec.com'],att:null,
+ vemart_terminal:{label:'Vemart · disponible',att:null,
   subj:r=>r.id+' — Mercadería disponible para retiro / próximo ingreso',
   body:r=>'<p>Equipo Vemart,</p><p>El despachante confirmó que la mercadería del embarque <b>'+_escH(r.id)+'</b> ('+_escH(r.prod||'')+') está disponible para retiro de terminal. Coordinamos la recepción en depósito.</p><p>Saludos,<br>Nacho</p>'}
 };
@@ -856,7 +855,7 @@ async function commDraft(ix,stage,opts){opts=opts||{};const silent=!!opts.silent
  if(!account){if(!silent)alert('Iniciá sesión M365 primero.');return false;}
  if(!r.id){if(!silent)alert('Guardá el ID del embarque primero.');return false;}
  try{
-  const msg={subject:cfg.subj(r),importance:'normal',body:{contentType:'HTML',content:cfg.body(r)},toRecipients:cfg.to.map(a=>({emailAddress:{address:a}})),ccRecipients:(cfg.cc||[]).map(a=>({emailAddress:{address:a}}))};
+  const _rc=((S.cfg||{}).comms||{})[stage]||{};const _to=_rc.to||[],_cc=_rc.cc||[];if(!_to.length){if(!silent)alert('No hay destinatarios configurados para esta etapa (revisar S.cfg.comms).');return false;}const msg={subject:cfg.subj(r),importance:'normal',body:{contentType:'HTML',content:cfg.body(r)},toRecipients:_to.map(a=>({emailAddress:{address:a}})),ccRecipients:_cc.map(a=>({emailAddress:{address:a}}))};
   const resp=await graph('/me/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)});
   const dj=await resp.json();const mid=dj.id;let attNote='';
   if(cfg.att){try{const D=await embDocs(r.id);let file=null;
@@ -1351,6 +1350,7 @@ function mergeCloudInto(cloud){
  if(cloud.ncm){S.ncm=S.ncm||{};S.ncm.base=Object.assign({},cloud.ncm.base||{},S.ncm.base||{});const pb={};(cloud.ncm.pos||[]).forEach(p=>{if(p&&p.ncm)pb[p.ncm]=p;});(S.ncm.pos||[]).forEach(p=>{if(p&&p.ncm)pb[p.ncm]=p;});S.ncm.pos=Object.values(pb);}
  {const seen={},arr=[];[...(cloud.ncmAudit||[]),...(S.ncmAudit||[])].forEach(e=>{const k=JSON.stringify(e);if(!seen[k]){seen[k]=1;arr.push(e);}});S.ncmAudit=arr;}
  S.params=Object.assign({},cloud.params||{},S.params||{});
+ S.cfg=Object.assign({},cloud.cfg||{},S.cfg||{});
  if(cloud.tcInfo){const ct=cloud.tcInfo,lt=S.tcInfo||{};S.tcInfo=((lt.ts||'')>=(ct.ts||''))?lt:ct;}
  S._ts=Date.now();
  rebuildSegShadow();
