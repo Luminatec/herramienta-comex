@@ -198,7 +198,7 @@ function validateS(){
  (d.giros||[]).forEach((g,i)=>{if(g&&bad(g.monto))errs.push('dispo.giros['+i+'].monto no numerico');});
  return {errs,warns};
 }
-function save(){S._ts=Date.now();stampSeg();window.__dirty=true;try{window.__val=validateS();if(window.__val.errs.length)console.error('COMEX validacion (errores):',window.__val.errs);if(window.__val.warns.length)console.warn('COMEX validacion (avisos):',window.__val.warns);}catch(e){}localStorage.setItem(LS,JSON.stringify(S));scheduleCloudPush();}
+function save(){S._ts=Date.now();stampSeg();window.__dirty=true;try{window.__val=validateS();if(window.__val.errs.length)console.error('COMEX validacion (errores):',window.__val.errs);if(window.__val.warns.length)console.warn('COMEX validacion (avisos):',window.__val.warns);}catch(e){}localStorage.setItem(LS,JSON.stringify(S));scheduleCloudPush();try{maybeAutoComms();}catch(e){}}
 const money=n=>isFinite(n)?n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}):"–";
 const pct=n=>isFinite(n)?(n*100).toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1})+"%":"–";
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0;};
@@ -851,10 +851,10 @@ const COMM_STAGES={
   subj:r=>r.id+' — Mercadería disponible para retiro / próximo ingreso',
   body:r=>'<p>Equipo Vemart,</p><p>El despachante confirmó que la mercadería del embarque <b>'+_escH(r.id)+'</b> ('+_escH(r.prod||'')+') está disponible para retiro de terminal. Coordinamos la recepción en depósito.</p><p>Saludos,<br>Nacho</p>'}
 };
-async function commDraft(ix,stage){
+async function commDraft(ix,stage,opts){opts=opts||{};const silent=!!opts.silent;
  const r=S.seg[ix];const cfg=COMM_STAGES[stage];if(!r||!cfg)return;
- if(!account){alert('Iniciá sesión M365 primero.');return;}
- if(!r.id){alert('Guardá el ID del embarque primero.');return;}
+ if(!account){if(!silent)alert('Iniciá sesión M365 primero.');return false;}
+ if(!r.id){if(!silent)alert('Guardá el ID del embarque primero.');return false;}
  try{
   const msg={subject:cfg.subj(r),importance:'normal',body:{contentType:'HTML',content:cfg.body(r)},toRecipients:cfg.to.map(a=>({emailAddress:{address:a}})),ccRecipients:(cfg.cc||[]).map(a=>({emailAddress:{address:a}}))};
   const resp=await graph('/me/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)});
@@ -867,9 +867,9 @@ async function commDraft(ix,stage){
      attNote='\nAdjunté: '+file.name;}
     else attNote='\n(No encontré el archivo para adjuntar — sumalo a mano.)';
    }catch(e){attNote='\n(No pude adjuntar automáticamente: '+(e.message||e)+' — sumalo a mano.)';}}
-  if(dj.webLink)window.open(dj.webLink,'_blank');
-  alert('Borrador creado en Outlook:\n'+cfg.subj(r)+attNote+'\n\nRevisalo y envialo vos.');
- }catch(e){console.error('commDraft',e);alert('No pude crear el borrador ('+(e.message||e)+').\nSi es la primera vez, puede que tengas que cerrar sesión y volver a entrar para aceptar el permiso de correo.');}
+  if(!silent){if(dj.webLink)window.open(dj.webLink,'_blank');alert('Borrador creado en Outlook:\n'+cfg.subj(r)+attNote+'\n\nRevisalo y envialo vos.');}
+  return cfg.subj(r);
+ }catch(e){console.error('commDraft',e);if(!silent)alert('No pude crear el borrador ('+(e.message||e)+').\nSi es la primera vez, puede que tengas que cerrar sesión y volver a entrar para aceptar el permiso de correo.');return false;}
 }
 function saveEdit(ix){const _prevEstado=(S.seg[ix]||{}).estado;['id','pais','prov','prod','origen','modo','inco','estado','fOrden','etd','eta','fOfic','fLib','despa','conts','opDesp','costEst','costReal','docs','notas'].forEach(k=>{const el=document.getElementById('ed_'+k);if(el)S.seg[ix][k]=el.value;});if(S.seg[ix].id){S.seg[ix].id=normId(S.seg[ix].id);if(!idOK(S.seg[ix].id))setTimeout(()=>alert('Aviso: el ID "'+S.seg[ix].id+'" no tiene el formato estándar (LUMI_### / LUMI_###A). Se guardó igual, pero revisalo para poder cruzarlo con la carpeta y Odoo.'),60);}save();if(fsGranted&&S.seg[ix].id)ensureFolder(S.seg[ix].id,true);closeM();renderSeg();if(S.seg[ix].estado==="Entregado"&&_prevEstado!=="Entregado"&&S.seg[ix].id){const _yr=(S.seg[ix].fLib||S.seg[ix].fOfic||S.seg[ix].eta||'').slice(0,4)||(''+new Date().getFullYear());archiveEmbFolder(S.seg[ix].id,_yr);}}
 async function archiveEmbFolder(id,year){try{
@@ -1281,7 +1281,7 @@ const GRAPH_SCOPES=["User.Read","Sites.ReadWrite.All","Mail.Read","Mail.Send","M
 const SP_HOST="luminatec.sharepoint.com",SP_SITE="/sites/Luminatec-Operacines",DATA_FILE="comex_data.json",REAL_FILE="comex_odoo_real.json";
 let msalApp=null,account=null,cloudReady=false,siteId=null,pushTimer=null;
 function setSync(s,msg){const el=document.getElementById("syncbar");if(!el)return;const map={offline:["#8a9a97","Sin conectar"],connecting:["#c0662e","Conectando…"],loading:["#2f6f8f","Cargando datos…"],synced:["#3a8f57","Sincronizado ☁"],saving:["#c0662e","Guardando…"],error:["#9c0006","Error de sincronización"]};const p=map[s]||["#8a9a97",s];const who=account?("👤 "+(account.name||account.username)+" · "):"";const links=account?' · <a href="#" onclick="cloudReload();return false">Recargar</a> · <a href="#" onclick="logout();return false">Salir</a>':' <button class="mini" onclick="login()">Iniciar sesión M365</button>';el.innerHTML=who+'<b style="color:'+p[0]+'">'+(msg||p[1])+'</b>'+links;}
-async function initAuth(){if(typeof msal==="undefined"){setSync("error","No se cargó la librería de inicio de sesión (revisá tu conexión a internet)");return;}if(!window.isSecureContext){setSync("error","Abrí la app desde https://luminatec.github.io/herramienta-comex/ (el login no funciona abriendo el archivo local)");return;}try{msalApp=new msal.PublicClientApplication(MSAL_CFG);await msalApp.initialize();const resp=await msalApp.handleRedirectPromise();if(resp&&resp.account)account=resp.account;else{const a=msalApp.getAllAccounts();if(a.length)account=a[0];}}catch(e){console.error(e);setSync("error","No se pudo iniciar el login");return;}if(account){msalApp.setActiveAccount(account);setSync("loading");await cloudLoad();loadOdooReal();}else setSync("offline","Iniciá sesión para ver los datos compartidos");}
+async function initAuth(){if(typeof msal==="undefined"){setSync("error","No se cargó la librería de inicio de sesión (revisá tu conexión a internet)");return;}if(!window.isSecureContext){setSync("error","Abrí la app desde https://luminatec.github.io/herramienta-comex/ (el login no funciona abriendo el archivo local)");return;}try{msalApp=new msal.PublicClientApplication(MSAL_CFG);await msalApp.initialize();const resp=await msalApp.handleRedirectPromise();if(resp&&resp.account)account=resp.account;else{const a=msalApp.getAllAccounts();if(a.length)account=a[0];}}catch(e){console.error(e);setSync("error","No se pudo iniciar el login");return;}if(account){msalApp.setActiveAccount(account);setSync("loading");await cloudLoad();loadOdooReal();try{maybeAutoComms();}catch(e){}}else setSync("offline","Iniciá sesión para ver los datos compartidos");}
 async function login(){if(!msalApp){alert("El login no está disponible. Si abriste el archivo con doble clic, cerralo y entrá desde la dirección web https://luminatec.github.io/herramienta-comex/ — el inicio de sesión de Microsoft sólo funciona por HTTPS, no con el archivo local.");return;}try{setSync("connecting");await msalApp.loginRedirect({scopes:GRAPH_SCOPES});}catch(e){alert("No se pudo iniciar sesión: "+e.message);}}
 async function logout(){try{await msalApp.logoutRedirect();}catch(e){}}
 async function getToken(){try{const r=await msalApp.acquireTokenSilent({scopes:GRAPH_SCOPES,account});return r.accessToken;}catch(e){const r=await msalApp.acquireTokenPopup({scopes:GRAPH_SCOPES});return r.accessToken;}}
@@ -1304,7 +1304,7 @@ async function graph(path,opts){opts=opts||{};const t=await getToken();
  return r;}
 async function ensureSite(){if(siteId)return;const r=await graph("/sites/"+SP_HOST+":"+SP_SITE);const j=await r.json();if(!j.id)throw new Error("No encuentro el sitio de SharePoint");siteId=j.id;}
 async function cloudLoad(){try{await ensureSite();const r=await graph("/sites/"+siteId+"/drive/root:/"+DATA_FILE+":/content");if(r.status===200){const data=await r.json();if(S&&S._ts&&data._ts&&S._ts>data._ts){/*FIX 2026-09-24: fusionar, nunca adoptar local a ciegas (evita pisar la nube con un estado vacio)*/mergeCloudInto(data);S._syncBase=S._ts;cloudReady=true;rebuildSegShadow();renderAll();setSync("synced","Tus cambios locales eran más nuevos: subiéndolos");scheduleCloudPush();}else{S=deepMerge(structuredClone(defaults),data);S._syncBase=data._ts||0;rebuildSegShadow();localStorage.setItem(LS,JSON.stringify(S));cloudReady=true;renderAll();show(peruMode()?"seg":"inst");applyScope();setSync("synced");}dailyBackup();}else if(r.status===404){S._syncBase=S._ts||0;cloudReady=true;rebuildSegShadow();renderAll();setSync("synced","Sin datos aún — empezá a cargar");}else{setSync("error","No pude leer los datos ("+r.status+")");}}catch(e){console.error(e);var _m=(''+((e&&e.message)||e));var _perm=/No encuentro el sitio|403|denied|forbidden|accessDenied|noAccess/i.test(_m);setSync("error", _perm?"Sin acceso a los datos compartidos. Pedile a Nacho que te agregue al sitio SharePoint \u2018Luminatec-Operaciones\u2019. La calculadora de Costeo funciona igual.":"No se pudieron cargar los datos compartidos (revis\u00e1 tu conexi\u00f3n). La calculadora de Costeo funciona igual.");}}
-async function cloudReload(){setSync("loading");siteId=null;await cloudLoad();loadOdooReal();}
+async function cloudReload(){setSync("loading");siteId=null;await cloudLoad();loadOdooReal();try{maybeAutoComms();}catch(e){}}
 async function loadOdooReal(){
  // Overlay de solo lectura: comex_odoo_real.json lo escribe un job
  // automatico (GitHub Action, lee Odoo) aparte de comex_data.json. Nunca
@@ -1390,6 +1390,26 @@ async function dailyBackup(){try{
  if(rb.ok){S._lastBackup=today;localStorage.setItem(LS,JSON.stringify(S));scheduleCloudPush();}
 }catch(e){console.warn("backup diario falló",e);}}
 
+function isNacho(){try{return !!account&&((account.username||'')+'').toLowerCase()==='ivarela@luminatec.com';}catch(e){return false;}}
+function _commTrig(r,st){const ch=r.docsChk||{};
+ if(st==='petdur_pi')return ch.orden===true;
+ if(st==='petdur_costo')return ch.proforma===true;
+ if(st==='trice_pl')return ch.packing===true;
+ if(st==='vemart_terminal')return ch.aviso===true;
+ return false;}
+let _autoCommsRunning=false;
+async function maybeAutoComms(){
+ if(_autoCommsRunning||!account||!cloudReady||!isNacho())return;
+ _autoCommsRunning=true;
+ try{const stages=['petdur_pi','petdur_costo','trice_pl','vemart_terminal'];
+  if(!S.commsSeeded){(S.seg||[]).forEach(r=>{if(!r)return;r.comms=r.comms||{};stages.forEach(st=>{if(_commTrig(r,st))r.comms[st]=true;});});S.commsSeeded=true;save();_autoCommsRunning=false;return;}
+  const creados=[];
+  for(let ix=0;ix<S.seg.length;ix++){const r=S.seg[ix];if(!r||!r.id)continue;r.comms=r.comms||{};
+   for(const st of stages){if(_commTrig(r,st)&&!r.comms[st]){const subj=await commDraft(ix,st,{silent:true});if(subj){r.comms[st]=true;creados.push(subj);}}}}
+  if(creados.length){save();alert('Se crearon '+creados.length+' borrador(es) en tu Outlook (revisalos en Borradores y los enviás vos):\n\n- '+creados.join('\n- '));}
+ }catch(e){console.warn('maybeAutoComms',e);}
+ _autoCommsRunning=false;
+}
 rebuildSegShadow();renderAll();show("inst");restoreFolder();setSync("offline");initAuth();
 window.addEventListener("beforeunload",function(){try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();}catch(e){}if(account&&cloudReady&&window.__dirty){clearTimeout(pushTimer);try{cloudPush();}catch(e){}}});
 document.addEventListener("visibilitychange",function(){if(document.hidden&&account&&cloudReady&&window.__dirty){clearTimeout(pushTimer);try{cloudPush();}catch(e){}}});
