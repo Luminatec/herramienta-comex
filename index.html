@@ -708,7 +708,8 @@ function paisCls(p){return p==='Perú'?'pe':p==='Argentina'?'ar':'x';}
 function paisTag(p){p=p||'';return `<span class="tag tag-${paisCls(p)}">${paisFlag(p)} ${p||'Sin país'}</span>`;}
 function card(ix){const r=S.seg[ix];const dias=diasETA(r.eta);const al=alerta(r);const pend=docsPend(r);
  const dcol=dias==null?"#eee":dias<0?"var(--red)":dias<=7?"var(--amber)":"var(--green)";
- const daysb=dias!=null?` <span class="daysb" style="background:${dcol}">${dias}d</span>`:'';
+ const llegado=(r.estado==="Nacionalizado"||r.estado==="Entregado");
+ const daysb=(dias!=null&&!llegado)?` <span class="daysb" style="background:${dcol}">${dias}d</span>`:'';
  const desv=(num(r.costEst)&&r.costReal!==""&&r.costReal!=null)?pct((num(r.costReal)-num(r.costEst))/num(r.costEst)):"";
  const col=estadoColor(r.estado||'');
  if(segExpanded===ix){
@@ -794,13 +795,15 @@ function setDocChk(ix,key,val){const r=S.seg[ix];r.docsChk=r.docsChk||{};if(val)
 function setDocNA(ix,key,val){const r=S.seg[ix];r.docsChk=r.docsChk||{};if(val)r.docsChk[key]='na';else delete r.docsChk[key];save();renderDocChk(ix);}
 function guessDocKey(fn){fn=fn.toLowerCase();
  if(/pack.?list|packing|[-_ ]pl[-_ .]|[-_ ]pl$/.test(fn))return 'packing';
- if(/^bl[-_ .]|hbl|b\/l|bill.?of.?lading|[-_ ]bl[-_ .]|[-_ ]bl$|draft.*bl|bl.*draft|trb\d/.test(fn))return 'bl';
+ if(/^bl[-_ .]|hbl|hawb|mawb|[-_ ]awb|awb[-_ ]|b\/l|bill.?of.?lading|[-_ ]bl[-_ .]|[-_ ]bl$|draft.*bl|bl.*draft|trb\d/.test(fn))return 'bl';
  if(/swift|comprobante.*pago|payment/.test(fn))return 'swift';
- if(/aviso|llegada|arrival|cmi\d/.test(fn))return 'aviso';
- if(/provi|despacho|declarac|[-_ ]di[-_ ]/.test(fn))return 'despacho';
- if(/terminal|[-_ ]t4[-_ .]|tef/.test(fn))return 'fterminal';
- if(/boleta|[-_ ]vep\b/.test(fn))return 'boletas';
+ if(/aviso|llegada|arrival|arribo|cmi\d/.test(fn))return 'aviso';
+ if(/honorari|gastos|locales|\bfee\b|\bfees\b/.test(fn))return 'gastos';
  if(/liquidac|hoja.*costo|liq[-_ ]/.test(fn))return 'liquid';
+ if(/oficializ|dioficial|desp.*oficial/.test(fn))return 'dioficial';
+ if(/provi|despacho|declarac|[-_ ]di[-_ ]/.test(fn))return 'despacho';
+ if(/terminal|[-_ ]t4[-_ .]|\btef\b|aeropuerto|aa\s*2000/.test(fn))return 'fterminal';
+ if(/boleta|\bvep\b/.test(fn))return 'boletas';
  if(/flete|freight|forwarder|from[-_ ]trice|trice[-_ ]llc/.test(fn))return 'fflete';
  if(/proforma|^pi[-_ ]|[-_ ]pi[-_ ]/.test(fn))return 'proforma';
  if(/factura|invoice|commercial.?invoice|[-_ ]ci[-_ ]|ci_|[-_ ]inv[-_ ]|ataf|101_a|[-_ ]a\d{3}/.test(fn))return 'fcprov';
@@ -830,7 +833,20 @@ async function migrarASharePoint(){
  alert('Migración a SharePoint:\n'+okF+' carpetas · '+okDocs+' archivos subidos · '+skip+' ya existían.'+(errs.length?'\n\nProblemas ('+errs.length+'):\n'+errs.slice(0,15).join('\n'):''));
 }
 function closeM(){const m=document.getElementById('editModal');if(m)m.remove();}
-function saveEdit(ix){['id','pais','prov','prod','origen','modo','inco','estado','fOrden','etd','eta','fOfic','fLib','despa','conts','opDesp','costEst','costReal','docs','notas'].forEach(k=>{const el=document.getElementById('ed_'+k);if(el)S.seg[ix][k]=el.value;});if(S.seg[ix].id){S.seg[ix].id=normId(S.seg[ix].id);if(!idOK(S.seg[ix].id))setTimeout(()=>alert('Aviso: el ID "'+S.seg[ix].id+'" no tiene el formato estándar (LUMI_### / LUMI_###A). Se guardó igual, pero revisalo para poder cruzarlo con la carpeta y Odoo.'),60);}save();if(fsGranted&&S.seg[ix].id)ensureFolder(S.seg[ix].id,true);closeM();renderSeg();}
+function saveEdit(ix){const _prevEstado=(S.seg[ix]||{}).estado;['id','pais','prov','prod','origen','modo','inco','estado','fOrden','etd','eta','fOfic','fLib','despa','conts','opDesp','costEst','costReal','docs','notas'].forEach(k=>{const el=document.getElementById('ed_'+k);if(el)S.seg[ix][k]=el.value;});if(S.seg[ix].id){S.seg[ix].id=normId(S.seg[ix].id);if(!idOK(S.seg[ix].id))setTimeout(()=>alert('Aviso: el ID "'+S.seg[ix].id+'" no tiene el formato estándar (LUMI_### / LUMI_###A). Se guardó igual, pero revisalo para poder cruzarlo con la carpeta y Odoo.'),60);}save();if(fsGranted&&S.seg[ix].id)ensureFolder(S.seg[ix].id,true);closeM();renderSeg();if(S.seg[ix].estado==="Entregado"&&_prevEstado!=="Entregado"&&S.seg[ix].id){const _yr=(S.seg[ix].fLib||S.seg[ix].fOfic||S.seg[ix].eta||'').slice(0,4)||(''+new Date().getFullYear());archiveEmbFolder(S.seg[ix].id,_yr);}}
+async function archiveEmbFolder(id,year){try{
+ if(!(await spReady()))return;
+ const rootId=await spComexRoot(true);if(!rootId)return;
+ const kids=await spKids(rootId);
+ const m=n=>n===id||(n.startsWith(id)&&!/\d/.test(n.charAt(id.length)));
+ const emb=kids.find(k=>k.folder&&m(k.name));
+ if(!emb){for(const y of kids.filter(k=>k.folder&&/^20\d{2}$/.test(k.name))){const yk=await spKids(y.id);if(yk.find(k=>k.folder&&m(k.name)))return;}return;}
+ if(!confirm('¿Archivar la carpeta de '+id+' en SharePoint dentro de COMEX/'+year+'?\n(mueve la carpeta del embarque al archivo del año; no borra nada)'))return;
+ let yf=kids.find(k=>k.folder&&k.name===year),yfid=yf?yf.id:null;
+ if(!yfid){const mk=await graph('/sites/'+siteId+'/drive/items/'+rootId+'/children',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:year,folder:{},'@microsoft.graph.conflictBehavior':'fail'})});yfid=(await mk.json()).id;}
+ await graph('/sites/'+siteId+'/drive/items/'+emb.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({parentReference:{id:yfid}})});
+ setSync('synced','Carpeta de '+id+' archivada en '+year);
+}catch(e){console.warn('archivar carpeta '+id+' fallo',e);alert('No pude archivar la carpeta de '+id+' automáticamente ('+(e.message||e)+'). Movela a mano en SharePoint si querés.');}}
 function delSegM(ix){if(confirm('¿Eliminar este embarque?')){S.seg.splice(ix,1);save();closeM();renderSeg();}}
 function importSegFile(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importSegRows(parseCSV(r.result));r.readAsText(f);e.target.value='';}
 function importSegRows(rows){if(!rows||rows.length<2){alert('CSV vacío o sin filas de datos.');return;}
