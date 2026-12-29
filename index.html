@@ -23,7 +23,7 @@
 .stseg.pend{background:#e0e6e4}
 .sc-cost{margin-top:7px;display:flex;align-items:center;gap:6px}
 .costed{font-size:11px;color:#3a8f57;font-weight:600}
-body{font-family:Arial,Helvetica,sans-serif;margin:0;color:var(--ink);background:#f4f6f6;font-size:14px}
+body{font-family:Arial,Helvetica,sans-serif;margin:0;color:var(--ink);background:#f4f6f6;font-size:14px;line-height:1.5}
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 header h1{font-size:18px;margin:0}
 header .actions button{margin-left:6px}
@@ -32,8 +32,8 @@ nav button{background:transparent;border:0;color:#fff;padding:12px 18px;cursor:p
 nav button.active{background:#fff;color:var(--teal);opacity:1}
 main{padding:18px;max-width:1200px;margin:0 auto}
 .tab{display:none}.tab.active{display:block}
-h2{color:var(--navy);border-bottom:2px solid var(--teal);padding-bottom:6px}
-h3{color:var(--teal);margin-bottom:6px}
+h2{color:var(--navy);border-bottom:2px solid var(--teal);padding-bottom:6px;font-size:22px;font-weight:700;letter-spacing:-.01em;margin:4px 0 16px}
+h3{color:var(--teal);margin-bottom:6px;font-size:16px;font-weight:700}
 table{border-collapse:collapse;width:100%;background:#fff;margin:8px 0}
 th,td{border:1px solid #cfd8d8;padding:6px 8px;text-align:left}
 th{background:var(--teal);color:#fff;font-size:12px}
@@ -43,12 +43,12 @@ td input{border:0;background:transparent;padding:4px}
 td input.in{background:var(--cream)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}}
-.card{background:#fff;border:1px solid #dbe3e2;border-radius:8px;padding:14px;margin-bottom:14px}
+.card{background:#fff;border:1px solid #dbe3e2;border-radius:8px;padding:16px;margin-bottom:16px}
 .res{display:flex;justify-content:space-between;padding:5px 8px;border-bottom:1px solid #eee}
 .res b{color:var(--navy)}
 .res.k{background:var(--amber);font-weight:bold;border-radius:4px}
 .res.g{background:var(--green);font-weight:bold;border-radius:4px}
-.res.mut{color:#888;font-size:13px}
+.res.mut{color:#566b67;font-size:13px}
 .field{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
 .field label{flex:1;font-size:13px}
 .field input,.field select{flex:0 0 130px}
@@ -56,7 +56,7 @@ button{background:var(--teal);color:#fff;border:0;padding:8px 12px;border-radius
 button.sec{background:#7b8f8c}
 button.mini{padding:3px 8px;font-size:12px}
 .pill{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:bold;display:inline-block}
-.muted{color:#777;font-size:12px}
+.muted{color:#5f6b68;font-size:12px}
 .right{text-align:right}
 .tools{margin:10px 0;display:flex;gap:8px;flex-wrap:wrap}
 .note{background:#eef5f4;border-left:4px solid var(--teal);padding:8px 12px;font-size:13px;margin:8px 0}
@@ -81,7 +81,7 @@ button.mini{padding:3px 8px;font-size:12px}
 .alertb{margin-top:6px;background:var(--red);color:#9c0006;font-weight:bold;border-radius:5px;padding:3px 6px;font-size:12px}
 .pend{margin-top:6px;font-size:11px;color:#5a4a1e;background:#fdf6e3;border-radius:5px;padding:3px 6px}
 .tasknote{margin-top:6px;font-size:11px;color:#33506b;background:#eef2f7;border-left:3px solid #8aa3c0;border-radius:5px;padding:3px 6px}
-.panel{background:#fff;border:1px solid #dbe3e2;border-left:5px solid var(--teal);border-radius:8px;padding:12px 14px;margin:10px 0}
+.panel{background:#fff;border:1px solid #dbe3e2;border-left:5px solid var(--teal);border-radius:8px;padding:14px 16px;margin:12px 0}
 .ph{font-weight:bold;color:var(--navy);margin-bottom:8px}
 .kpis{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:10px}
 .kpi{text-align:center}
@@ -106,7 +106,7 @@ button.mini{padding:3px 8px;font-size:12px}
 .scard.exp{grid-column:1/-1;cursor:default}
 .exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;margin:8px 0}
 .exgrid>div{font-size:12px;color:var(--ink)}
-.exl{display:block;color:#8a8a8a;font-size:10px;text-transform:uppercase;letter-spacing:.3px}
+.exl{display:block;color:#6b6b6b;font-size:10px;text-transform:uppercase;letter-spacing:.3px}
 .exsec{font-size:12px;margin:6px 0;background:#f7faf9;border-radius:5px;padding:6px}
 .exsec .exl{margin-bottom:3px}
 .filterbar input,.filterbar select{padding:6px;border:1px solid #b9c6c4;border-radius:5px;font-size:13px}
@@ -136,6 +136,17 @@ button.mini{padding:3px 8px;font-size:12px}
   .mobwarn{display:block}
 }
 .mobwarn{display:none;background:#fdf6e3;border-left:4px solid #d9a441;color:#5a4a1e;padding:8px 12px;font-size:12px;margin:8px 0;border-radius:5px}
+.kpi.big .kn{font-size:30px}
+.kpi.big .kl{font-size:12px;color:#54605d}
+.kpi.sub .kn{font-size:16px}
+.res.k{border-left:4px solid #c08a2e}
+.res.g{border-left:4px solid var(--teal)}
+button:focus-visible,input:focus-visible,select:focus-visible,.actline:focus-visible,.scard:focus-visible,summary:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+.adv{display:inline-block}
+.adv>summary{display:inline-block;list-style:none;cursor:pointer;padding:3px 8px;font-size:12px;border-radius:5px;background:#7b8f8c;color:#fff}
+.adv>summary::-webkit-details-marker{display:none}
+.advbox{display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -643,7 +654,7 @@ function panelHTML(){
  duePagos.forEach(x=>{actions.push({ix:x.ix,cls:'pago',txt:`<b>${x.r.id||''}</b> · pago ${x.p.concepto||''} USD ${money(num(x.p.monto))} — ${x.d<0?'vencido hace '+(-x.d)+' d':(x.d===0?'vence hoy':'vence en '+x.d+' d')}`,urg:x.d-0.1});});
  S.seg.forEach((r,ix)=>{if(!inS(r))return;if(r.estado==="Entregado")return;const p=docsPend(r);const dd=diasETA(r.eta);if(p.length&&enViaje(r.estado)&&((dd!=null&&dd<=7)||r.estado==="Arribado"||r.estado==="En despacho")&&!seen[ix]){seen[ix]=1;actions.push({ix,cls:'doc',txt:`<b>${r.id||''}</b> · faltan docs: ${p.slice(0,3).map(x=>x[1]).join(', ')}${p.length>3?'…':''}${etaChip(r.eta)}`,urg:-20});}});
  actions.sort((a,b)=>a.urg-b.urg);
- const kpi=(n,l,c)=>`<div class="kpi"><div class="kn" style="color:${c||'var(--navy)'}">${n}</div><div class="kl">${l}</div></div>`;
+ const kpi=(n,l,c,cls)=>`<div class="kpi ${cls||''}"><div class="kn" style="color:${c||'var(--navy)'}">${n}</div><div class="kl">${l}</div></div>`;
  const list=actions.length?actions.map(a=>`<div class="actline actline-${a.cls||'doc'}" onclick="openEdit(${a.ix})">▸ ${a.txt}</div>`).join(''):`<div class="muted">Nada urgente por ahora 👍</div>`;
  return `<div class="panel"><div class="ph">📌 Acción requerida hoy</div>
   <div class="kpis">${kpi(active.length,'Embarques activos')}${kpi(soon.length,'Arriban ≤ 7 días',soon.length?'#c0662e':'var(--navy)')}${kpi(duePagos.length,'Pagos por vencer',duePagos.length?'#c0662e':'var(--navy)')}${kpi(alerts.length,'Alertas',alerts.length?'#9c0006':'var(--navy)')}${kpi('USD '+money(val),'Provisorio en curso')}</div>
@@ -665,7 +676,7 @@ function matchFilter(r){const q=segFilter.q.trim().toLowerCase();
  return true;}
 function renderSeg(){
  const opt2=(arr,v)=>arr.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('');
- const fbar=`<span class="muted small">☁ Documentos en SharePoint (compartidos — no hace falta conectar carpeta).</span> <button class="mini" onclick="autoMarkAllDocs()">🔎 Detectar en toda la carpeta</button>`+(FSA?(fsGranted?` <span class="muted small">· 📁 local: ${dirHandle?dirHandle.name:'—'}</span> <button class="mini sec" onclick="migrarASharePoint()">☁ Migrar local → SharePoint</button> <button class="mini sec" onclick="diagCarpeta()">🔍 Diagnóstico</button> <button class="mini sec" onclick="connectFolder()">Reconectar</button>`:` <button class="mini sec" onclick="connectFolder()">📁 Conectar carpeta local (opcional, para migrar)</button>`):``);
+ const fbar=`<span class="muted small">☁ Documentos en SharePoint (compartidos — no hace falta conectar carpeta).</span> <button class="mini" onclick="autoMarkAllDocs()">🔎 Detectar en toda la carpeta</button>`+(FSA?(fsGranted?` <span class="muted small">· 📁 local: ${dirHandle?dirHandle.name:'—'}</span> <details class="adv"><summary>⚙ Avanzado</summary><span class="advbox"><button class="mini sec" onclick="migrarASharePoint()">☁ Migrar local → SharePoint</button> <button class="mini sec" onclick="diagCarpeta()">🔍 Diagnóstico</button> <button class="mini sec" onclick="connectFolder()">Reconectar</button></span></details>`:` <button class="mini sec" onclick="connectFolder()">📁 Conectar carpeta local (opcional, para migrar)</button>`):``);
  const tools=`<h2>Seguimiento de embarques</h2>${panelHTML()}
  <div class="tools"><button onclick="newSeg()">+ Nuevo embarque</button><button class="sec" onclick="document.getElementById('imp-seg').click()">⇪ Importar (CSV)</button><input type="file" id="imp-seg" style="display:none" accept=".csv" onchange="importSegFile(event)"><button class="sec" onclick="segTpl()">Plantilla</button><button class="sec" onclick="exportCSV()">Exportar CSV</button><button class="sec" onclick="exportSegXlsx()">⬇ Excel</button><button class="sec" onclick="abrirSharePoint()">☁ Abrir SharePoint</button></div>
  <div class="tools">${fbar}</div>
@@ -1228,14 +1239,14 @@ function renderResumen(){const seg=S.seg.filter(resMatch);const activos=seg.filt
  const byPais=p=>activos.filter(r=>r.pais===p);const val=arr=>arr.reduce((s,r)=>s+num(r.costEst),0);
  const saldoPend=seg.reduce((s,r)=>s+(r.pagos||[]).filter(p=>!p.pagado).reduce((a,p)=>a+num(p.monto),0),0);
  const naciRange=(lo,hi)=>{let s=0;seg.forEach(r=>{const de=diasETA(r.eta);if(de!=null&&de>=lo&&de<=hi&&r.estado!=='Nacionalizado'&&r.estado!=='Entregado')s+=num(r.costEst);});return s;};const nac15=naciRange(-99999,15),nac30=naciRange(16,30),nac60=naciRange(31,60);
- const kpi=(n,l,c)=>`<div class="kpi"><div class="kn" style="color:${c||'var(--navy)'}">${n}</div><div class="kl">${l}</div></div>`;
+ const kpi=(n,l,c,cls)=>`<div class="kpi ${cls||''}"><div class="kn" style="color:${c||'var(--navy)'}">${n}</div><div class="kl">${l}</div></div>`;
  const estCount=ESTADOS.map(e=>[e,seg.filter(r=>r.estado===e).length]).filter(x=>x[1]);
  const estTable=`<table><tr><th>Estado</th><th class="right">Embarques</th></tr>${estCount.map(x=>`<tr><td>${x[0]}</td><td class="right">${x[1]}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Sin datos</td></tr>'}</table>`;
  const paisRows=['Argentina','Perú'].filter(p=>!peruMode()||p==='Perú').map(p=>`<tr><td>${p}</td><td class="right">${byPais(p).length}</td><td class="right">${money(val(byPais(p)))}</td></tr>`).join('');
  const paisPanel=p=>{const segP=seg.filter(r=>r.pais===p);const actP=segP.filter(r=>r.estado!=="Entregado");const valP=val(actP);const saldoP=segP.reduce((s,r)=>s+(r.pagos||[]).filter(x=>!x.pagado).reduce((a,x)=>a+num(x.monto),0),0);const ec=ESTADOS.map(e=>[e,segP.filter(r=>r.estado===e).length]).filter(x=>x[1]);const tbl=`<table><tr><th>Estado</th><th class="right">Emb.</th></tr>${ec.map(x=>`<tr><td>${x[0]}</td><td class="right">${x[1]}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Sin embarques</td></tr>'}</table>`;return `<div class="card" style="padding-top:0"><div class="paish paish-${paisCls(p)}" style="margin:0 -14px 10px;border-radius:8px 8px 0 0">${paisFlag(p)} ${p}</div><div class="kpis">${kpi(actP.length,'Activos')}${kpi('USD '+money(valP),'Provisorio')}${kpi('USD '+money(saldoP),'Saldo pend.',saldoP?'#c0662e':'var(--navy)')}</div>${tbl}</div>`;};
  document.getElementById('tab-resumen').innerHTML=`<h2>Resumen ejecutivo</h2>${(!account&&!S.seg.length)?'<div class="note" style="border-color:#c0662e;background:#fdf6e3">🔒 No hay sesión iniciada. Los datos viven en SharePoint — tocá <b>Iniciar sesión M365</b> (arriba) para ver el dashboard.</div>':''}${resFilterBar()}
   ${healthPanelHTML()}
-  <div class="panel"><div class="kpis">${kpi(activos.length,'Embarques activos')}${kpi('USD '+money(val(activos)),'Valor provisorio en curso')}${kpi('USD '+money(saldoPend),'Pagos a proveedor pendientes',saldoPend?'#0b5394':'var(--navy)')}${kpi('USD '+money(nac15),'Nacionalización est. 0–15 días',nac15?'#c0662e':'var(--navy)')}${kpi('USD '+money(nac30),'Nacionalización est. 16–30 días',nac30?'#c0662e':'var(--navy)')}${kpi('USD '+money(nac60),'Nacionalización est. 31–60 días',nac60?'#c0662e':'var(--navy)')}</div></div>
+  <div class="panel"><div class="kpis">${kpi(activos.length,'Embarques activos')}${kpi('USD '+money(val(activos)),'Valor provisorio en curso',null,'big')}${kpi('USD '+money(saldoPend),'Pagos a proveedor pendientes',saldoPend?'#0b5394':'var(--navy)','big')}${kpi('USD '+money(nac15),'Nacionalización est. 0–15 días',nac15?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac30),'Nacionalización est. 16–30 días',nac30?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac60),'Nacionalización est. 31–60 días',nac60?'#c0662e':'var(--navy)','sub')}</div></div>
   ${timelineHTML()}
   <div class="grid">${!peruMode()?paisPanel('Argentina'):''}${paisPanel('Perú')}</div>
   ${dispoHTML()}
@@ -1417,3 +1428,4 @@ document.addEventListener("visibilitychange",function(){if(document.hidden&&acco
 </script>
 </body>
 </html>
+
