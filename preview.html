@@ -1246,7 +1246,7 @@ function healthPanelHTML(){
 function renderResumen(){const seg=S.seg.filter(resMatch);const activos=seg.filter(r=>r.estado!=="Entregado");
  const byPais=p=>activos.filter(r=>r.pais===p);const val=arr=>arr.reduce((s,r)=>s+num(r.costEst),0);
  const saldoPend=seg.reduce((s,r)=>s+(r.pagos||[]).filter(p=>!p.pagado).reduce((a,p)=>a+num(p.monto),0),0);
- const naciRange=(lo,hi)=>{let s=0;seg.forEach(r=>{const de=diasETA(r.eta);if(de!=null&&de>=lo&&de<=hi&&r.estado!=='Nacionalizado'&&r.estado!=='Entregado')s+=num(r.costEst);});return s;};const nac15=naciRange(-99999,15),nac30=naciRange(16,30),nac60=naciRange(31,60);
+ const naciRange=(lo,hi)=>{let s=0;seg.forEach(r=>{const de=diasETA(r.eta);if(de!=null&&de>=lo&&de<=hi&&r.estado!=='Nacionalizado'&&r.estado!=='Entregado')s+=num(r.costEst);});return s;};const nacVenc=naciRange(-99999,-1),nac15=naciRange(0,15),nac30=naciRange(16,30),nac60=naciRange(31,60);
  const kpi=(n,l,c,cls)=>`<div class="kpi ${cls||''}"><div class="kn" style="color:${c||'var(--navy)'}">${n}</div><div class="kl">${l}</div></div>`;
  const estCount=ESTADOS.map(e=>[e,seg.filter(r=>r.estado===e).length]).filter(x=>x[1]);
  const estTable=`<table><tr><th>Estado</th><th class="right">Embarques</th></tr>${estCount.map(x=>`<tr><td>${x[0]}</td><td class="right">${x[1]}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Sin datos</td></tr>'}</table>`;
@@ -1255,7 +1255,7 @@ function renderResumen(){const seg=S.seg.filter(resMatch);const activos=seg.filt
  document.getElementById('tab-resumen').innerHTML=`<h2>Panel</h2>${(!account&&!S.seg.length)?'<div class="note" style="border-color:#c0662e;background:#fdf6e3">🔒 No hay sesión iniciada. Los datos viven en SharePoint — tocá <b>Iniciar sesión M365</b> (arriba) para ver el dashboard.</div>':''}${resFilterBar()}
   ${healthPanelHTML()}
   ${panelHTML()}
-  <div class="panel"><div class="kpis">${kpi(activos.length,'Embarques activos')}${kpi('USD '+money(val(activos)),'Valor provisorio en curso',null,'big')}${kpi('USD '+money(saldoPend),'Pagos a proveedor pendientes',saldoPend?'#0b5394':'var(--navy)','big')}${kpi('USD '+money(nac15),'Nacionalización est. 0–15 días',nac15?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac30),'Nacionalización est. 16–30 días',nac30?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac60),'Nacionalización est. 31–60 días',nac60?'#c0662e':'var(--navy)','sub')}</div></div>
+  <div class="panel"><div class="kpis">${kpi(activos.length,'Embarques activos')}${kpi('USD '+money(val(activos)),'Valor provisorio en curso',null,'big')}${kpi('USD '+money(saldoPend),'Pagos a proveedor pendientes',saldoPend?'#0b5394':'var(--navy)','big')}${kpi('USD '+money(nacVenc),'Nacionalización · ETA vencida',nacVenc?'var(--brand-dk)':'var(--navy)','sub')}${kpi('USD '+money(nac15),'Nacionalización est. 0–15 días',nac15?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac30),'Nacionalización est. 16–30 días',nac30?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac60),'Nacionalización est. 31–60 días',nac60?'#c0662e':'var(--navy)','sub')}</div></div>
   ${timelineHTML()}
   <div class="grid">${!peruMode()?paisPanel('Argentina'):''}${peruMode()?paisPanel('Perú'):''}</div>
   ${dispoHTML()}
