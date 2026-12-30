@@ -379,7 +379,7 @@ function computePE(){
 
 function itemsTable(country){
  const d=S[country];const derKey=country==="ar"?"der":"adv";const derLbl=country==="ar"?"Derecho %":"Ad valorem %";const loc=country==="ar"?"ARS":"PEN";
- let h=(country==='ar'?('<datalist id="maestroDL">'+maestroSKUs().map(sk=>'<option value="'+sk+'">'+((S.descMaster||{})[sk]||'').replace(/"/g,'&quot;')+'</option>').join('')+'</datalist>'):'')+impBar(country)+`<table><thead><tr><th>SKU</th><th>Descripción</th><th>NCM</th><th>Cant.</th><th>FOB unit USD</th><th>${derLbl}</th>${country==='ar'?'<th>IVA %</th>':''}<th>FOB total</th><th>CIF</th><th>Landed unit USD</th><th>Landed unit ${loc}</th><th>PVP unit USD</th><th>PVP unit ${loc}</th><th>Margen %</th><th></th></tr></thead><tbody>`;
+ let h=(country==='ar'?('<datalist id="maestroDL">'+maestroSKUs().map(sk=>'<option value="'+sk+'">'+((S.descMaster||{})[sk]||'').replace(/"/g,'&quot;')+'</option>').join('')+'</datalist>'):'')+impBar(country)+`<table><thead><tr><th>SKU</th><th>Descripción</th><th>NCM</th><th>Cant.</th><th>FOB unit USD</th><th>${derLbl}</th>${country==='ar'?'<th>IVA %</th>':''}<th>FOB total</th><th>% PPP</th><th>CIF</th><th>Landed unit USD</th><th>Landed unit ${loc}</th><th>PVP unit USD</th><th>PVP unit ${loc}</th><th>Margen %</th><th></th></tr></thead><tbody>`;
  const R=country==="ar"?computeAR():computePE();
  d.items.forEach((it,ix)=>{const pi=R.perItem[ix];
   h+=`<tr>
@@ -390,7 +390,7 @@ function itemsTable(country){
    <td><input class="in" style="width:90px" value="${it.fob||0}" onchange="setItem('${country}',${ix},'fob',this.value)"></td>
    <td><input class="in" style="width:80px" value="${(it[derKey]*100)||0}" onchange="setItem('${country}',${ix},'${derKey}',this.value/100)"></td>
    ${country==='ar'?`<td><input class="in" style="width:70px" value="${(it.ivaR!=null&&it.ivaR!=='')?it.ivaR*100:21}" onchange="setItem('ar',${ix},'ivaR',this.value/100)"></td>`:''}
-   <td class="right">${money(pi.fob)}</td><td class="right">${money(pi.cif)}</td><td class="right"><b>${money(pi.lu)}</b></td><td class="right">${money(pi.luLoc)}</td>
+   <td class="right">${money(pi.fob)}</td><td class="right">${R.fobTot?pct(pi.fob/R.fobTot):'—'}</td><td class="right">${money(pi.cif)}</td><td class="right"><b>${money(pi.lu)}</b></td><td class="right">${money(pi.luLoc)}</td>
    <td><input class="in" style="width:90px" value="${it.pvp||''}" onchange="setItem('${country}',${ix},'pvp',this.value)"></td>
    <td class="right">${it.pvp?money(num(it.pvp)*num(d.tc)):'—'}</td>
    <td class="right">${pi.mar==null?'—':pct(pi.mar)}</td>
@@ -644,7 +644,7 @@ function alerta(r){const k=alertaKind(r);return k==="venc"?"ETA vencida — revi
 function pagosInfo(r){const ps=r.pagos||[];const pend=ps.filter(p=>!p.pagado);let next=null;pend.forEach(p=>{if(p.fecha){const d=diasETA(p.fecha);if(next==null||(d!=null&&d<next.d))next={p,d};}});return {tot:ps.length,pagados:ps.filter(p=>p.pagado).length,pend:pend.length,saldo:pend.reduce((s,p)=>s+num(p.monto),0),next};}
 function estadoColor(e){return {"Orden de compra":"#8a9a97","En producción":"#c08a2e","Embarcado":"#2c7a70","En tránsito":"#2f6f8f","Arribado":"#3a6ea5","En despacho":"#c0662e","Nacionalizado":"#3a8f57","Entregado":"#2e7d32","Sin estado":"#8a9a97"}[e]||"#8a9a97";}
 function panelHTML(){
- const inS=r=>!peruMode()||r.pais==='Perú';
+ const inS=r=>peruMode()?r.pais==='Perú':r.pais!=='Perú';
  const rows=S.seg.map((r,ix)=>({r,ix,d:diasETA(r.eta),a:alerta(r)})).filter(x=>inS(x.r));
  const active=rows.filter(x=>x.r.estado!=="Entregado"&&x.r.estado!=="Nacionalizado");
  const soon=active.filter(x=>x.d!=null&&x.d>=0&&x.d<=7&&enViaje(x.r.estado)).sort((a,b)=>a.d-b.d);
@@ -667,12 +667,12 @@ let segFilter={q:'',pais:'',estado:''};
 let resFilter={q:'',pais:'',estado:''};
 function setResFilter(k,v){resFilter[k]=v;renderResumen();}
 function clearResFilter(){resFilter={q:'',pais:'',estado:''};renderResumen();}
-function resMatch(r){const q=resFilter.q.trim().toLowerCase();if(peruMode()&&r.pais!=='Perú')return false;if(resFilter.pais&&r.pais!==resFilter.pais)return false;if(resFilter.estado&&(r.estado||'Sin estado')!==resFilter.estado)return false;if(q&&![r.id,r.prod,r.prov,r.origen,r.despa,r.notas,r.docs].join(' ').toLowerCase().includes(q))return false;return true;}
+function resMatch(r){const q=resFilter.q.trim().toLowerCase();if(peruMode()&&r.pais!=='Perú')return false;if(!peruMode()&&r.pais==='Perú')return false;if(resFilter.pais&&r.pais!==resFilter.pais)return false;if(resFilter.estado&&(r.estado||'Sin estado')!==resFilter.estado)return false;if(q&&![r.id,r.prod,r.prov,r.origen,r.despa,r.notas,r.docs].join(' ').toLowerCase().includes(q))return false;return true;}
 function resFilterBar(){const o2=(a,v)=>a.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('');return `<div class="tools filterbar"><input placeholder="Buscar: ID, producto, proveedor…" value="${resFilter.q.replace(/"/g,'&quot;')}" onchange="setResFilter('q',this.value)"><select onchange="setResFilter('pais',this.value)"><option value="">País (todos)</option>${o2(PAISES,resFilter.pais)}</select><select onchange="setResFilter('estado',this.value)"><option value="">Estado (todos)</option>${o2(ESTADOS,resFilter.estado)}</select><button class="sec" onclick="clearResFilter()">Limpiar</button></div>`;}
 function setFilter(k,v){segFilter[k]=v;renderBoard();}
 function clearFilter(){segFilter={q:'',pais:'',estado:''};renderSeg();}
 function matchFilter(r){const q=segFilter.q.trim().toLowerCase();
- if(peruMode()&&r.pais!=='Perú')return false;
+ if(peruMode()&&r.pais!=='Perú')return false;if(!peruMode()&&r.pais==='Perú')return false;
  if(segFilter.pais&&r.pais!==segFilter.pais)return false;
  if(segFilter.estado&&(r.estado||'Sin estado')!==segFilter.estado)return false;
  if(q&&![r.id,r.prod,r.prov,r.origen,r.despa,r.notas,r.docs].join(' ').toLowerCase().includes(q))return false;
@@ -1247,14 +1247,14 @@ function renderResumen(){const seg=S.seg.filter(resMatch);const activos=seg.filt
  const kpi=(n,l,c,cls)=>`<div class="kpi ${cls||''}"><div class="kn" style="color:${c||'var(--navy)'}">${n}</div><div class="kl">${l}</div></div>`;
  const estCount=ESTADOS.map(e=>[e,seg.filter(r=>r.estado===e).length]).filter(x=>x[1]);
  const estTable=`<table><tr><th>Estado</th><th class="right">Embarques</th></tr>${estCount.map(x=>`<tr><td>${x[0]}</td><td class="right">${x[1]}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Sin datos</td></tr>'}</table>`;
- const paisRows=['Argentina','Perú'].filter(p=>!peruMode()||p==='Perú').map(p=>`<tr><td>${p}</td><td class="right">${byPais(p).length}</td><td class="right">${money(val(byPais(p)))}</td></tr>`).join('');
+ const paisRows=['Argentina','Perú'].filter(p=>peruMode()?p==='Perú':p!=='Perú').map(p=>`<tr><td>${p}</td><td class="right">${byPais(p).length}</td><td class="right">${money(val(byPais(p)))}</td></tr>`).join('');
  const paisPanel=p=>{const segP=seg.filter(r=>r.pais===p);const actP=segP.filter(r=>r.estado!=="Entregado");const valP=val(actP);const saldoP=segP.reduce((s,r)=>s+(r.pagos||[]).filter(x=>!x.pagado).reduce((a,x)=>a+num(x.monto),0),0);const ec=ESTADOS.map(e=>[e,segP.filter(r=>r.estado===e).length]).filter(x=>x[1]);const tbl=`<table><tr><th>Estado</th><th class="right">Emb.</th></tr>${ec.map(x=>`<tr><td>${x[0]}</td><td class="right">${x[1]}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">Sin embarques</td></tr>'}</table>`;return `<div class="card" style="padding-top:0"><div class="paish paish-${paisCls(p)}" style="margin:0 -14px 10px;border-radius:8px 8px 0 0">${paisFlag(p)} ${p}</div><div class="kpis">${kpi(actP.length,'Activos')}${kpi('USD '+money(valP),'Provisorio')}${kpi('USD '+money(saldoP),'Saldo pend.',saldoP?'#c0662e':'var(--navy)')}</div>${tbl}</div>`;};
  document.getElementById('tab-resumen').innerHTML=`<h2>Panel</h2>${(!account&&!S.seg.length)?'<div class="note" style="border-color:#c0662e;background:#fdf6e3">🔒 No hay sesión iniciada. Los datos viven en SharePoint — tocá <b>Iniciar sesión M365</b> (arriba) para ver el dashboard.</div>':''}${resFilterBar()}
   ${healthPanelHTML()}
   ${panelHTML()}
   <div class="panel"><div class="kpis">${kpi(activos.length,'Embarques activos')}${kpi('USD '+money(val(activos)),'Valor provisorio en curso',null,'big')}${kpi('USD '+money(saldoPend),'Pagos a proveedor pendientes',saldoPend?'#0b5394':'var(--navy)','big')}${kpi('USD '+money(nac15),'Nacionalización est. 0–15 días',nac15?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac30),'Nacionalización est. 16–30 días',nac30?'#c0662e':'var(--navy)','sub')}${kpi('USD '+money(nac60),'Nacionalización est. 31–60 días',nac60?'#c0662e':'var(--navy)','sub')}</div></div>
   ${timelineHTML()}
-  <div class="grid">${!peruMode()?paisPanel('Argentina'):''}${paisPanel('Perú')}</div>
+  <div class="grid">${!peruMode()?paisPanel('Argentina'):''}${peruMode()?paisPanel('Perú'):''}</div>
   ${dispoHTML()}
   ${nacPanelHTML()}
   ${gastosOpPanelHTML()}
