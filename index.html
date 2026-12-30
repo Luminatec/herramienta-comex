@@ -124,7 +124,7 @@ button.mini{padding:3px 8px;font-size:12px}
   header{padding:10px 12px}
   header h1{font-size:15px}
   header .actions button{margin-left:0;margin-top:4px}
-  nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  nav{flex-wrap:wrap;overflow:visible}
   nav button{padding:11px 14px;font-size:13px;white-space:nowrap}
   h2{font-size:17px}
   table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
@@ -134,6 +134,8 @@ button.mini{padding:3px 8px;font-size:12px}
   .modal{padding:14px}
   .tools button,.filterbar button{flex:1 0 auto}
   .mobwarn{display:block}
+  .navgearwrap{position:static}
+  .cfgmenu{position:static;width:100%;box-shadow:none;border:1px solid var(--line);margin-top:4px}
 }
 .mobwarn{display:none;background:#fdf6e3;border-left:4px solid #d9a441;color:#5a4a1e;padding:8px 12px;font-size:12px;margin:8px 0;border-radius:5px}
 .kpi.big .kn{font-size:30px}
@@ -765,6 +767,7 @@ function card(ix){const r=S.seg[ix];const dias=diasETA(r.eta);const al=alerta(r)
  </div>`;
 }
 function newSeg(){S.seg.unshift({id:"",pais:"",prov:"",prod:"",origen:"",modo:"",inco:"",estado:"",fOrden:"",etd:"",eta:"",fOfic:"",fLib:"",docs:"",despa:"",conts:"",opDesp:"",notas:"",costEst:"",costReal:"",pagos:[]});save();renderSeg();openEdit(0);}
+function printEmbarque(ix){var r=S.seg[ix];if(!r)return;var row=function(l,v){return '<div><b>'+l+':</b> '+(v||'—')+'</div>';};var docs=docsExpected(r).map(function(d){var ok=(r.docsChk||{})[d[0]];return '<div>'+(ok?'✓':'○')+' '+d[1]+'</div>';}).join('')||'—';var pg=(r.pagos||[]).map(function(p){return '<div>'+(p.pagado?'✅':'⬜')+' '+(p.concepto||'')+' '+(p.monto?'USD '+money(num(p.monto)):'')+(p.fecha?' · vence '+fmtD(p.fecha):'')+'</div>';}).join('')||'—';var body='<h1>'+((r.id||'Embarque'))+' — '+((r.prod||''))+'</h1>'+'<div class="meta">'+((r.pais||''))+' · '+((r.estado||''))+(r.eta?(' · ETA '+fmtD(r.eta)):'')+'</div>'+'<h2>Datos</h2><div class="grid2">'+row('Proveedor',r.prov)+row('Origen',r.origen)+row('Modo',r.modo)+row('Incoterm',r.inco)+row('Fecha orden',fmtD(r.fOrden))+row('ETD',fmtD(r.etd))+row('ETA',fmtD(r.eta))+row('Oficialización',fmtD(r.fOfic))+row('Liberación',fmtD(r.fLib))+row('Despachante',r.despa)+row('Costo provisorio',r.costEst?'USD '+money(num(r.costEst)):'')+row('Costo real',(r.costReal!==''&&r.costReal!=null)?'USD '+money(num(r.costReal)):'')+'</div>'+'<h2>Documentos</h2>'+docs+'<h2>Pagos</h2>'+pg+(r.notas?('<h2>Notas</h2><div>'+r.notas+'</div>'):'');printDoc('Embarque '+((r.id||'')),body);}
 function openEdit(ix){const r=S.seg[ix];
  const esc=s=>String(s==null?'':s).replace(/"/g,'&quot;');
  const opts=(arr,v)=>`<option value=""></option>`+arr.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('');
@@ -789,7 +792,7 @@ function openEdit(ix){const r=S.seg[ix];
   <div class="edf" style="margin-top:8px"><span>Pagos <span class="muted" style="font-weight:normal">(se guardan al instante)</span></span><div id="pagobox" class="docbox"></div></div>
   <div class="edf" style="margin-top:8px"><span>Checklist de documentos (por etapa)</span><div id="docchk" class="docbox"></div></div>
   <div class="edf" style="margin-top:8px"><span>Documentos de la operación</span><div id="docbox" class="docbox"></div></div>
-  <div class="tools" style="justify-content:space-between;margin-top:12px"><button class="sec" onclick="delSegM(${ix})">Eliminar</button><span><button class="sec" onclick="closeM()">Cerrar</button> <button onclick="saveEdit(${ix})">Guardar</button></span></div>
+  <div class="tools" style="justify-content:space-between;margin-top:12px"><button class="sec" onclick="delSegM(${ix})">Eliminar</button><span><button class="sec" onclick="printEmbarque(${ix})">🖨 PDF</button> <button class="sec" onclick="closeM()">Cerrar</button> <button onclick="saveEdit(${ix})">Guardar</button></span></div>
  </div></div>`;
  const w=document.createElement('div');w.id='editModal';w.innerHTML=html;document.body.appendChild(w);renderPagos(ix);refreshDocs(r.id);renderDocChk(ix);}
 function renderPagos(ix){const box=document.getElementById('pagobox');if(!box)return;const ps=S.seg[ix].pagos||[];
