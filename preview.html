@@ -147,6 +147,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.actline:focus-vis
 .adv>summary::-webkit-details-marker{display:none}
 .advbox{display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+nav .cfgtab{display:none}
+nav.cfgopen .cfgtab{display:inline-block}
+.navgear{opacity:.85;font-size:16px}.navgear.active,.navgear:hover{opacity:1}
+.brandlogo{width:30px;height:30px;border-radius:8px;background:var(--gold);color:var(--brand);display:inline-grid;place-items:center;font-size:17px;font-weight:900;flex:0 0 auto}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -154,7 +158,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.actline:focus-vis
 </head>
 <body>
 <header>
-  <h1>Herramienta de Comercio Exterior — Luminatec</h1>
+  <div style="display:flex;align-items:center;gap:11px"><span class="brandlogo">L</span><h1 style="margin:0">Herramienta COMEX — Luminatec</h1></div>
   <div class="actions">
     <button onclick="exportData()">Exportar respaldo</button>
     <button class="sec" onclick="document.getElementById('imp').click()">Importar respaldo</button>
@@ -215,14 +219,14 @@ const pct=n=>isFinite(n)?(n*100).toLocaleString('es-AR',{minimumFractionDigits:1
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0;};
 
 // ---------- navegación ----------
-const tabs=[["inst","Instrucciones"],["param","Parámetros"],["pe","Costeo Perú"],["ar","Costeo Argentina"],["seg","Seguimiento"],["maestro","Maestro"],["resumen","Resumen"]];
+const tabs=[["resumen","Panel"],["seg","Seguimiento"],["ar","Costeo"],["inst","Instrucciones"],["param","Parámetros"],["maestro","Maestro"],["pe","Costeo Perú"]];
 const nav=document.getElementById("nav");
-tabs.forEach(([id,label])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>show(id);b.id="nav-"+id;nav.appendChild(b);});
+tabs.forEach(([id,label])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>show(id);b.id="nav-"+id;nav.appendChild(b);});['inst','param','maestro'].forEach(function(id){var b=document.getElementById('nav-'+id);if(b)b.classList.add('cfgtab');});(function(){var g=document.createElement('button');g.id='nav-cfg';g.className='navgear';g.textContent='⚙';g.title='Configuración';g.onclick=function(){document.getElementById('nav').classList.toggle('cfgopen');};nav.appendChild(g);})();
 function show(id){tabs.forEach(([t])=>{document.getElementById("tab-"+t).classList.toggle("active",t===id);document.getElementById("nav-"+t).classList.toggle("active",t===id);});}
 /* PERU_ONLY y VIEWERS ahora salen de S.cfg (comex_data.json, privado), no del HTML publico */
 function isViewer(){try{return !!account&&(((S.cfg||{}).viewers)||[]).includes(((account.username||"")+"").toLowerCase());}catch(e){return false;}}
 function peruMode(){try{return !!account&&(((S.cfg||{}).peruOnly)||[]).includes(((account.username||"")+"").toLowerCase());}catch(e){return false;}}
-function applyScope(){const pm=peruMode();const hidden={inst:pm,param:pm,ar:pm,maestro:pm};tabs.forEach(([id])=>{const b=document.getElementById("nav-"+id);if(b)b.style.display=hidden[id]?"none":"";});if(pm){const active=tabs.find(([t])=>{const b=document.getElementById("nav-"+t);return b&&b.classList.contains("active");});if(!active||hidden[active[0]])show("seg");}}
+function applyScope(){const pm=peruMode();tabs.forEach(([id])=>{const b=document.getElementById("nav-"+id);if(!b)return;if(pm){b.style.display=({inst:1,param:1,ar:1,maestro:1}[id])?"none":"";}else{b.style.display=(id==="pe")?"none":"";}});const g=document.getElementById("nav-cfg");if(g)g.style.display=pm?"none":"";if(pm){const active=tabs.find(([t])=>{const b=document.getElementById("nav-"+t);return b&&b.classList.contains("active");});if(!active||({inst:1,param:1,ar:1,maestro:1}[active[0]]))show("seg");}}
 
 // ---------- Instrucciones ----------
 document.getElementById("tab-inst").innerHTML=`
@@ -1313,7 +1317,7 @@ async function graph(path,opts){opts=opts||{};const t=await getToken();
  if(method!=="GET"&&!r.ok){let d="";try{d=(await r.clone().text()).slice(0,300);}catch(e){}const msg="Graph "+method+" "+path.split("?")[0]+" → "+r.status+(d?(" · "+d):"");console.error(msg);const err=new Error(msg);err.status=r.status;throw err;}
  return r;}
 async function ensureSite(){if(siteId)return;const r=await graph("/sites/"+SP_HOST+":"+SP_SITE);const j=await r.json();if(!j.id)throw new Error("No encuentro el sitio de SharePoint");siteId=j.id;}
-async function cloudLoad(){try{await ensureSite();const r=await graph("/sites/"+siteId+"/drive/root:/"+DATA_FILE+":/content");if(r.status===200){const data=await r.json();if(S&&S._ts&&data._ts&&S._ts>data._ts){/*FIX 2026-09-24: fusionar, nunca adoptar local a ciegas (evita pisar la nube con un estado vacio)*/mergeCloudInto(data);S._syncBase=S._ts;cloudReady=true;rebuildSegShadow();renderAll();setSync("synced","Tus cambios locales eran más nuevos: subiéndolos");scheduleCloudPush();}else{S=deepMerge(structuredClone(defaults),data);S._syncBase=data._ts||0;rebuildSegShadow();localStorage.setItem(LS,JSON.stringify(S));cloudReady=true;renderAll();show(peruMode()?"seg":"inst");applyScope();setSync("synced");}dailyBackup();}else if(r.status===404){S._syncBase=S._ts||0;cloudReady=true;rebuildSegShadow();renderAll();setSync("synced","Sin datos aún — empezá a cargar");}else{setSync("error","No pude leer los datos ("+r.status+")");}}catch(e){console.error(e);var _m=(''+((e&&e.message)||e));var _perm=/No encuentro el sitio|403|denied|forbidden|accessDenied|noAccess/i.test(_m);setSync("error", _perm?"Sin acceso a los datos compartidos. Pedile a Nacho que te agregue al sitio SharePoint \u2018Luminatec-Operaciones\u2019. La calculadora de Costeo funciona igual.":"No se pudieron cargar los datos compartidos (revis\u00e1 tu conexi\u00f3n). La calculadora de Costeo funciona igual.");}}
+async function cloudLoad(){try{await ensureSite();const r=await graph("/sites/"+siteId+"/drive/root:/"+DATA_FILE+":/content");if(r.status===200){const data=await r.json();if(S&&S._ts&&data._ts&&S._ts>data._ts){/*FIX 2026-09-24: fusionar, nunca adoptar local a ciegas (evita pisar la nube con un estado vacio)*/mergeCloudInto(data);S._syncBase=S._ts;cloudReady=true;rebuildSegShadow();renderAll();setSync("synced","Tus cambios locales eran más nuevos: subiéndolos");scheduleCloudPush();}else{S=deepMerge(structuredClone(defaults),data);S._syncBase=data._ts||0;rebuildSegShadow();localStorage.setItem(LS,JSON.stringify(S));cloudReady=true;renderAll();show(peruMode()?"seg":"resumen");applyScope();setSync("synced");}dailyBackup();}else if(r.status===404){S._syncBase=S._ts||0;cloudReady=true;rebuildSegShadow();renderAll();setSync("synced","Sin datos aún — empezá a cargar");}else{setSync("error","No pude leer los datos ("+r.status+")");}}catch(e){console.error(e);var _m=(''+((e&&e.message)||e));var _perm=/No encuentro el sitio|403|denied|forbidden|accessDenied|noAccess/i.test(_m);setSync("error", _perm?"Sin acceso a los datos compartidos. Pedile a Nacho que te agregue al sitio SharePoint \u2018Luminatec-Operaciones\u2019. La calculadora de Costeo funciona igual.":"No se pudieron cargar los datos compartidos (revis\u00e1 tu conexi\u00f3n). La calculadora de Costeo funciona igual.");}}
 async function cloudReload(){setSync("loading");siteId=null;await cloudLoad();loadOdooReal();try{maybeAutoComms();}catch(e){}try{maybeAutoRates();}catch(e){}}
 async function loadOdooReal(){
  // Overlay de solo lectura: comex_odoo_real.json lo escribe un job
@@ -1422,7 +1426,7 @@ async function maybeAutoComms(){
  _autoCommsRunning=false;
 }
 function maybeAutoRates(){try{if(!S.tcInfo||!S.tcInfo.ts||(Date.now()-new Date(S.tcInfo.ts).getTime())>8*3600*1000){setTimeout(function(){try{fetchRates();}catch(e){}},1500);}}catch(e){}}
-rebuildSegShadow();renderAll();show("inst");restoreFolder();setSync("offline");initAuth();
+rebuildSegShadow();renderAll();show("resumen");restoreFolder();setSync("offline");initAuth();
 window.addEventListener("beforeunload",function(){try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();}catch(e){}if(account&&cloudReady&&window.__dirty){clearTimeout(pushTimer);try{cloudPush();}catch(e){}}});
 document.addEventListener("visibilitychange",function(){if(document.hidden&&account&&cloudReady&&window.__dirty){clearTimeout(pushTimer);try{cloudPush();}catch(e){}}});
 </script>
